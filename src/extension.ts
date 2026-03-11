@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { exec } from "child_process";
 import * as path from "path";
+import * as fs from "fs";
 
 var pandocOutputChannel = vscode.window.createOutputChannel("Pandoc");
 
@@ -245,10 +246,21 @@ function renderDoc(
   var dockerOptions = pandocConfigurations.get("docker.options");
   var dockerImage = pandocConfigurations.get("docker.image");
 
+  // if a template is available, add it to the pandoc options
+  if (format === "docx" || format === "doc" || format === "odt" || format === "pptx") {
+    var templatePath = fileNameOnly + ".template." + format;
+    pandocOutputChannel.append("Checking for template at path: `" + templatePath + "`\n");
+    if (fs.existsSync(path.join(filePath, templatePath))) {
+      pandocOutputChannel.append("Template found, adding to pandoc options: " + pandocOptions + "\n");
+      pandocOptions += ` --reference-doc="${templatePath}"`;
+    }
+  }
+
   var targetExec = useDocker
     ? `docker run --rm -v "${filePath}:/data" ${dockerOptions} ${dockerImage} "${fileName}" -o "${fileNameOnly}.${format}" ${pandocOptions}`
     : `"${pandocExecutablePath}" ${inFile} -o ${outFile} ${pandocOptions}`;
 
+  pandocOutputChannel.append("Executing pandoc command:" + targetExec + "\n");
   var child = exec(
     targetExec,
     { cwd: filePath },
